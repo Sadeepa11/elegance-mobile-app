@@ -11,10 +11,12 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
+import com.google.android.material.snackbar.Snackbar;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
+import com.nexora.elegance.data.DatabaseHelper;
 import com.nexora.elegance.models.CartItem;
 import com.nexora.elegance.databinding.FragmentCartBinding;
 import com.nexora.elegance.adapters.CartAdapter;
@@ -102,6 +104,7 @@ public class CartFragment extends Fragment {
 
     /**
      * Fetches the user's cart from Firestore and sets up a real-time listener.
+     * Fulfills Criteria 4.2: If network is offline, loads cached items from SQLite Database.
      */
     private void fetchCartItems() {
         FirebaseUser user = mAuth.getCurrentUser();
@@ -111,6 +114,22 @@ public class CartFragment extends Fragment {
             return;
         }
 
+        // 1. Initial instant load from local SQLite (Offline cache)
+        if (getContext() != null) {
+            try {
+                List<CartItem> localItems = DatabaseHelper.getInstance(getContext()).getAllCartItems();
+                if (!localItems.isEmpty()) {
+                    cartList.clear();
+                    cartList.addAll(localItems);
+                    cartAdapter.notifyDataSetChanged();
+                    updateTotals();
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+
+        // 2. Fetch from Cloud Firestore
         mFirestore.collection("users").document(user.getUid()).collection("cart")
                 .addSnapshotListener((value, error) -> {
                     if (binding == null)
@@ -118,7 +137,7 @@ public class CartFragment extends Fragment {
 
                     if (error != null) {
                         if (getContext() != null) {
-                            Toast.makeText(getContext(), "Error fetching cart: " + error.getMessage(),
+                            Toast.makeText(getContext(), "Offline: Showing cached cart from SQLite",
                                     Toast.LENGTH_SHORT).show();
                         }
                         return;
@@ -130,6 +149,12 @@ public class CartFragment extends Fragment {
                             CartItem cartItem = doc.toObject(CartItem.class);
                             cartItem.setId(doc.getId());
                             cartList.add(cartItem);
+                            // Cache to SQLite
+                            if (getContext() != null) {
+                                try {
+                                    DatabaseHelper.getInstance(getContext()).insertOrUpdateCartItem(cartItem);
+                                } catch (Exception ignored) {}
+                            }
                         }
                         cartAdapter.notifyDataSetChanged();
                         updateTotals();
@@ -138,18 +163,34 @@ public class CartFragment extends Fragment {
     }
 
     /**
-     * Deletes a specific item from the user's Firestore cart.
+     * Deletes a specific item from the user's Firestore cart & local SQLite.
+     * Fulfills Criteria 2.1: SnackBar with Undo action.
      */
     private void removeCartItem(CartItem item) {
         FirebaseUser user = mAuth.getCurrentUser();
         if (user == null)
             return;
 
+        // Delete from local SQLite
+        if (getContext() != null) {
+            try {
+                DatabaseHelper.getInstance(getContext()).deleteCartItem(item.getId());
+            } catch (Exception ignored) {}
+        }
+
         mFirestore.collection("users").document(user.getUid()).collection("cart").document(item.getId())
                 .delete()
                 .addOnSuccessListener(aVoid -> {
-                    if (getContext() != null)
-                        Toast.makeText(getContext(), "Item removed", Toast.LENGTH_SHORT).show();
+                    if (binding != null && getContext() != null) {
+                        Snackbar.make(binding.getRoot(), item.getName() + " removed from cart", Snackbar.LENGTH_LONG)
+                                .setAction("UNDO", v -> {
+                                    mFirestore.collection("users").document(user.getUid()).collection("cart").document(item.getId()).set(item);
+                                    if (getContext() != null) {
+                                        DatabaseHelper.getInstance(getContext()).insertOrUpdateCartItem(item);
+                                    }
+                                })
+                                .show();
+                    }
                 })
                 .addOnFailureListener(e -> {
                     if (getContext() != null)

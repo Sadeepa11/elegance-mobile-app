@@ -76,6 +76,14 @@ public class HomeFragment extends Fragment {
                                 }
                         });
                 }
+
+                // Criteria 2.1: FloatingActionButton -> Quick Analytics Report
+                binding.fabQuickAnalytics.setOnClickListener(v -> {
+                        if (getContext() != null) {
+                                Intent intent = new Intent(getContext(), com.nexora.elegance.ui.analytics.AnalyticsActivity.class);
+                                startActivity(intent);
+                        }
+                });
         }
 
         /**

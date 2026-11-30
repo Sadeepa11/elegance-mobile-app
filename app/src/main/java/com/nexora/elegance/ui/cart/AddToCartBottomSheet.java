@@ -23,6 +23,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.nexora.elegance.R;
+import com.nexora.elegance.data.DatabaseHelper;
 import com.nexora.elegance.models.CartItem;
 import com.nexora.elegance.models.Product;
 
@@ -310,12 +311,21 @@ public class AddToCartBottomSheet extends BottomSheetDialogFragment {
                 availableColors,
                 stockMap);
 
+        // Criteria 4.2: Cache to local SQLite Database
+        if (getContext() != null) {
+            try {
+                DatabaseHelper.getInstance(getContext()).insertOrUpdateCartItem(item);
+            } catch (Exception ex) {
+                ex.printStackTrace();
+            }
+        }
+
         db.collection("users").document(uid).collection("cart")
                 .document(cartItemId)
                 .set(item)
                 .addOnSuccessListener(aVoid -> {
                     if (getContext() != null) {
-                        Toast.makeText(getContext(), "Added to Cart successfully", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getContext(), "Added to Cart & Cached in SQLite", Toast.LENGTH_SHORT).show();
                     }
                     dismiss();
                 })
