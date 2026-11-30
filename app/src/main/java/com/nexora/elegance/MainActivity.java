@@ -41,8 +41,11 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.nexora.elegance.data.SessionManager;
+import com.nexora.elegance.receivers.SystemEventsReceiver;
 import androidx.appcompat.app.AlertDialog;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.net.ConnectivityManager;
 import com.nexora.elegance.ui.auth.LoginActivity;
 
 import java.util.concurrent.TimeUnit;
@@ -65,6 +68,8 @@ public class MainActivity extends AppCompatActivity {
     private ListenerRegistration profileListener;
     private SessionManager sessionManager;
     private String currentProfileImageUrl;
+    private SystemEventsReceiver systemEventsReceiver;
+    private static final String KEY_SELECTED_TAB = "selected_tab_id";
 
     private static final int REQUEST_CODE_NOTIFICATION = 1001;
     private static final int COLOR_INACTIVE = Color.parseColor("#999999");
@@ -84,13 +89,24 @@ public class MainActivity extends AppCompatActivity {
 
         // Initialize background tasks to keep data fresh
         scheduleBackgroundSync();
-        
-        // Load the initial screen (Home) so the app doesn't start empty
-        loadFragment(new HomeFragment());
-        
+
         // Setup all our navigation components
         setupNavigation(); // Bottom tabs
         setupSidebar();    // Left drawer
+
+        // Criteria 1.2: Restore tab state after Screen Orientation change
+        if (savedInstanceState != null) {
+            int savedTabId = savedInstanceState.getInt(KEY_SELECTED_TAB, R.id.nav_home);
+            View tabView = findViewById(savedTabId);
+            if (tabView != null) {
+                handleSelection(tabView);
+            } else {
+                loadFragment(new HomeFragment());
+            }
+        } else {
+            // Load the initial screen (Home) so the app doesn't start empty
+            loadFragment(new HomeFragment());
+        }
         
         // Initialize the badges that show counts on top of icons (e.g., number of items in cart)
         setupWishlistBadge();
@@ -560,6 +576,39 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 Toast.makeText(this, "Notification permission denied. You might miss important updates.", Toast.LENGTH_SHORT).show();
             }
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        // Criteria 3.4: Dynamically register SystemEventsReceiver for runtime broadcasts
+        if (systemEventsReceiver == null) {
+            systemEventsReceiver = new SystemEventsReceiver();
+        }
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(Intent.ACTION_BATTERY_LOW);
+        filter.addAction(Intent.ACTION_BATTERY_OKAY);
+        filter.addAction(ConnectivityManager.CONNECTIVITY_ACTION);
+        registerReceiver(systemEventsReceiver, filter);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (systemEventsReceiver != null) {
+            try {
+                unregisterReceiver(systemEventsReceiver);
+            } catch (IllegalArgumentException ignored) {}
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        // Criteria 1.2: Preserve selected tab across screen rotations
+        if (currentSelected != null) {
+            outState.putInt(KEY_SELECTED_TAB, currentSelected.getId());
         }
     }
 }

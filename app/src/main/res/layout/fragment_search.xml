@@ -9,6 +9,23 @@
 
     <include layout="@layout/layout_header" />
 
+    <!-- Search Input Bar (Criteria 1.5 & 3.2 onKey) -->
+    <EditText
+        android:id="@+id/searchEditText"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_search_bar"
+        android:drawableStart="@drawable/ic_search"
+        android:drawablePadding="10dp"
+        android:hint="Search products (Press Enter)..."
+        android:imeOptions="actionSearch"
+        android:inputType="text"
+        android:maxLines="1"
+        android:paddingHorizontal="14dp"
+        android:textSize="14sp" />
+
     <!-- Items Header -->
     <LinearLayout
         android:layout_width="match_parent"

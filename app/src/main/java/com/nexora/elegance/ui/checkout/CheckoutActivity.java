@@ -1,10 +1,14 @@
 package com.nexora.elegance.ui.checkout;
 
+import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
+import android.widget.ArrayAdapter;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.app.Activity;
@@ -14,6 +18,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -75,6 +80,13 @@ public class CheckoutActivity extends AppCompatActivity {
     private String currentProvince = "";
     private String currentCountry = "";
 
+    // Criteria 2.2: Spinner & Criteria 2.3: Dialogs
+    private Spinner spinnerShippingMethod;
+    private MaterialButton btnPickDeliveryDate;
+    private MaterialButton btnPickDeliveryTime;
+    private String selectedDeliveryDate = "Tomorrow";
+    private String selectedDeliveryTime = "Standard 9AM - 5PM";
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -101,6 +113,23 @@ public class CheckoutActivity extends AppCompatActivity {
         addressDetails = findViewById(R.id.addressDetails);
         btnEditAddress = findViewById(R.id.btnEditAddress);
         btnAddAddressCard = findViewById(R.id.btnAddAddressCard);
+
+        // Criteria 2.2: Collection Views - Spinner
+        spinnerShippingMethod = findViewById(R.id.spinnerShippingMethod);
+        String[] shippingOptions = {
+                "Standard Islandwide Delivery (LKR 350.00)",
+                "Priority Next-Day Express (LKR 650.00)",
+                "Store Pickup - Elegance Colombo (Free)"
+        };
+        ArrayAdapter<String> shippingAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, shippingOptions);
+        shippingAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        if (spinnerShippingMethod != null) {
+            spinnerShippingMethod.setAdapter(shippingAdapter);
+        }
+
+        // Criteria 2.3: Dialogs (DatePicker & TimePicker)
+        btnPickDeliveryDate = findViewById(R.id.btnPickDeliveryDate);
+        btnPickDeliveryTime = findViewById(R.id.btnPickDeliveryTime);
     }
 
     /**
@@ -114,6 +143,44 @@ public class CheckoutActivity extends AppCompatActivity {
 
     private void setupListeners() {
         btnBack.setOnClickListener(v -> finish());
+
+        // Criteria 2.3: DatePickerDialog for delivery date
+        if (btnPickDeliveryDate != null) {
+            btnPickDeliveryDate.setOnClickListener(v -> {
+                java.util.Calendar c = java.util.Calendar.getInstance();
+                int year = c.get(java.util.Calendar.YEAR);
+                int month = c.get(java.util.Calendar.MONTH);
+                int day = c.get(java.util.Calendar.DAY_OF_MONTH);
+
+                DatePickerDialog datePickerDialog = new DatePickerDialog(this,
+                        (view, y, m, d) -> {
+                            selectedDeliveryDate = d + "/" + (m + 1) + "/" + y;
+                            btnPickDeliveryDate.setText("Date: " + selectedDeliveryDate);
+                            Toast.makeText(this, "Delivery Date Set: " + selectedDeliveryDate, Toast.LENGTH_SHORT).show();
+                        }, year, month, day);
+                datePickerDialog.getDatePicker().setMinDate(System.currentTimeMillis() - 1000);
+                datePickerDialog.show();
+            });
+        }
+
+        // Criteria 2.3: TimePickerDialog for delivery time slot
+        if (btnPickDeliveryTime != null) {
+            btnPickDeliveryTime.setOnClickListener(v -> {
+                java.util.Calendar c = java.util.Calendar.getInstance();
+                int hour = c.get(java.util.Calendar.HOUR_OF_DAY);
+                int minute = c.get(java.util.Calendar.MINUTE);
+
+                TimePickerDialog timePickerDialog = new TimePickerDialog(this,
+                        (view, h, m) -> {
+                            String amPm = h >= 12 ? "PM" : "AM";
+                            int displayHour = h > 12 ? h - 12 : (h == 0 ? 12 : h);
+                            selectedDeliveryTime = String.format(Locale.getDefault(), "%02d:%02d %s", displayHour, m, amPm);
+                            btnPickDeliveryTime.setText("Time: " + selectedDeliveryTime);
+                            Toast.makeText(this, "Delivery Window Set: " + selectedDeliveryTime, Toast.LENGTH_SHORT).show();
+                        }, hour, minute, false);
+                timePickerDialog.show();
+            });
+        }
 
         // Initialize PayHere payment request
         btnPayHere.setOnClickListener(v -> {

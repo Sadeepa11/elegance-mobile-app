@@ -44,6 +44,7 @@ public class SearchFragment extends Fragment {
 
     private String currentSort = "Recommended";
     private String currentCategory = "All Categories";
+    private String currentQuery = "";
 
     @Nullable
     @Override
@@ -77,6 +78,29 @@ public class SearchFragment extends Fragment {
     private void setupButtons() {
         binding.sortButton.setOnClickListener(v -> showSortBottomSheet());
         binding.filterButton.setOnClickListener(v -> showFilterBottomSheet());
+
+        // Criteria 3.2: Event handling (onKey listener & TextWatcher)
+        binding.searchEditText.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && keyCode == android.view.KeyEvent.KEYCODE_ENTER) {
+                currentQuery = binding.searchEditText.getText().toString().trim();
+                applyFiltersAndSort();
+                Toast.makeText(getContext(), "Searching for: " + currentQuery, Toast.LENGTH_SHORT).show();
+                return true;
+            }
+            return false;
+        });
+
+        binding.searchEditText.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                currentQuery = s.toString().trim();
+                applyFiltersAndSort();
+            }
+            @Override
+            public void afterTextChanged(android.text.Editable s) {}
+        });
     }
 
     private void showSortBottomSheet() {
@@ -219,8 +243,11 @@ public class SearchFragment extends Fragment {
     private void applyFiltersAndSort() {
         displayedProductList.clear();
         for (Product product : originalProductList) {
-            if (currentCategory.equals("All Categories") ||
-                    (product.getCategory() != null && product.getCategory().equalsIgnoreCase(currentCategory))) {
+            boolean matchesCategory = currentCategory.equals("All Categories") ||
+                    (product.getCategory() != null && product.getCategory().equalsIgnoreCase(currentCategory));
+            boolean matchesQuery = currentQuery.isEmpty() ||
+                    (product.getName() != null && product.getName().toLowerCase().contains(currentQuery.toLowerCase()));
+            if (matchesCategory && matchesQuery) {
                 displayedProductList.add(product);
             }
         }

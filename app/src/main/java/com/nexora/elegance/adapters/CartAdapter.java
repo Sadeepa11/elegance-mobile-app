@@ -198,6 +198,21 @@ public class CartAdapter extends RecyclerView.Adapter<CartAdapter.CartViewHolder
                 listener.onItemRemoved(item);
             }
         });
+
+        // Criteria 3.2 (onLongClick event handling) & Criteria 2.3 (AlertDialog)
+        holder.itemView.setOnLongClickListener(v -> {
+            new androidx.appcompat.app.AlertDialog.Builder(context)
+                    .setTitle("Remove Item")
+                    .setMessage("Remove \"" + item.getName() + "\" from your shopping cart?")
+                    .setPositiveButton("Remove", (dialog, which) -> {
+                        if (listener != null) {
+                            listener.onItemRemoved(item);
+                        }
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+            return true;
+        });
     }
 
     @Override
