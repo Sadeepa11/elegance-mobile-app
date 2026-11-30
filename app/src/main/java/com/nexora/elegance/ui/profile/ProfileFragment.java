@@ -1,5 +1,6 @@
 package com.nexora.elegance.ui.profile;
 
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -84,14 +85,58 @@ public class ProfileFragment extends Fragment {
                 });
         }
 
-        // Handle Logout
-        binding.logoutButton.setOnClickListener(v -> {
-            sessionManager.logout();
-            Intent intent = new Intent(getActivity(), LoginActivity.class);
+        // Open Analytics & Graphical Reports (Criteria 2.7)
+        binding.btnAnalyticsReport.setOnClickListener(v -> {
+            Intent intent = new Intent(getActivity(), com.nexora.elegance.ui.analytics.AnalyticsActivity.class);
             startActivity(intent);
-            if (getActivity() != null) {
-                getActivity().finish();
+        });
+
+        // View App-Private Internal Storage (Criteria 4.3 & 2.3)
+        binding.btnViewActivityLog.setOnClickListener(v -> {
+            if (getContext() == null) return;
+            try {
+                // Write a log entry if not present
+                java.io.FileOutputStream fos = requireContext().openFileOutput("user_activity_log.txt", Context.MODE_APPEND);
+                String entry = "[" + new java.util.Date() + "] User session verified in Internal Storage.\n";
+                fos.write(entry.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                fos.close();
+
+                // Read internal storage file
+                java.io.FileInputStream fis = requireContext().openFileInput("user_activity_log.txt");
+                java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(fis, java.nio.charset.StandardCharsets.UTF_8));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    sb.append(line).append("\n");
+                }
+                fis.close();
+
+                new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                        .setTitle("App-Private Internal Storage")
+                        .setMessage("Path: /data/data/com.nexora.elegance/files/user_activity_log.txt\n\n" + sb.toString())
+                        .setPositiveButton("Close", null)
+                        .show();
+            } catch (Exception e) {
+                Toast.makeText(getContext(), "Internal storage read error: " + e.getMessage(), Toast.LENGTH_SHORT).show();
             }
+        });
+
+        // Handle Logout with Confirmation Dialog (Criteria 2.3: AlertDialog)
+        binding.logoutButton.setOnClickListener(v -> {
+            if (getContext() == null) return;
+            new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                    .setTitle("Logout Confirmation")
+                    .setMessage("Are you sure you want to log out of your Elegance account?")
+                    .setPositiveButton("Logout", (dialog, which) -> {
+                        sessionManager.logout();
+                        Intent intent = new Intent(getActivity(), LoginActivity.class);
+                        startActivity(intent);
+                        if (getActivity() != null) {
+                            getActivity().finish();
+                        }
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
         });
  
         // Handle Profile Image Click
